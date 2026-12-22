@@ -2,7 +2,7 @@ name: AI Sentinel public-source monitor
 
 on:
   schedule:
-    - cron: "0 9 * * 1"
+    - cron: "0 9 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -44,7 +44,7 @@ jobs:
           persist-credentials: true
       - name: Run offline safety checks
         run: python3 -m unittest discover -s tests -v
-      - name: Check primary publisher feeds and write JSON
+      - name: Check primary publisher feeds and incident register
         run: python3 scripts/monitor.py
       - name: Publish dated public screening record
         run: |

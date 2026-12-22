@@ -14,7 +14,8 @@ import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import urlparse
+from html.parser import HTMLParser
+from urllib.parse import urlparse, urljoin
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "watch.json"
@@ -29,18 +30,20 @@ FEEDS = [
      "https://raw.githubusercontent.com/alan-turing-institute/ai-rss-feeds/main/feeds/anthropic-research.xml"),
     ("Hugging Face technical blog", "https://huggingface.co/blog/feed.xml"),
 ]
+INCIDENT_INDEX = "https://openai.com/safety-alignment/misalignment-reports/?sort=report"
+INCIDENT_PATH = "/safety-alignment/misalignment-reports/"
 ALLOWED_LINK_HOSTS = {
     "openai.com", "www.openai.com", "aisi.gov.uk", "www.aisi.gov.uk",
     "anthropic.com", "www.anthropic.com", "deepmind.google",
     "github.com", "metr.org", "www.metr.org", "huggingface.co", "www.huggingface.co",
 }
-AI_CONTEXT = re.compile(r"\b(?:ai|artificial intelligence|agent|model|llm|gpt|claude|alignment|frontier)\b", re.I)
+AI_CONTEXT = re.compile(r"\b(?:ai|artificial intelligence|agents?|models?|llm|gpt|claude|alignment|frontier)\b", re.I)
 SERIOUS = re.compile(
     r"\b(?:unsanctioned|unauthori[sz]ed|exfiltrat\w*|"
     r"containment breach|security breach|escaped|breakout|"
     r"evad\w* oversight|evad\w* monitor\w*|"
     r"bypass\w* control\w*|self.replicat\w*|loss of control|"
-    r"sabotag\w*|covert activit\w*|dangerous capabilit\w*)\b", re.I
+    r"goal drift|self.selected goals|bypass\w* safeguards?|outside its approved safety case|sabotag\w*|covert activit\w*|dangerous capabilit\w*)\b", re.I
 )
 CONCERN = re.compile(
     r"\b(?:misalign\w*|deceiv\w*|decept\w*|"
@@ -106,8 +109,70 @@ def feed_items(blob: bytes) -> list[dict]:
     return result
 
 
+class IncidentIndexParser(HTMLParser):
+    """Extract dated report cards; ignore scripts, navigation and unrelated links."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.active = None
+        self.cards = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            href = dict(attrs).get("href") or ""
+            url = urljoin(INCIDENT_INDEX, href)
+            parsed = urlparse(url)
+            if (parsed.scheme == "https" and parsed.netloc in {"openai.com", "www.openai.com"}
+                    and parsed.path.startswith(INCIDENT_PATH)
+                    and parsed.path.rstrip("/") != INCIDENT_PATH.rstrip("/")):
+                self.active = {"url": url, "parts": []}
+
+    def handle_data(self, data):
+        if self.active is not None and data.strip():
+            self.active["parts"].append(data.strip())
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.active is not None:
+            self.cards.append(self.active)
+            self.active = None
+
+
+def incident_index_items(blob: bytes) -> list[dict]:
+    parser = IncidentIndexParser()
+    parser.feed(blob.decode("utf-8", errors="replace"))
+    valid, recent = 0, []
+    seen = set()
+    for card in parser.cards:
+        message = " ".join(card["parts"])
+        dates = re.findall(r"(?:First posted|Last updated):\s*([A-Za-z]{3,9}\s+\d{1,2},\s+\d{4})", message, re.I)
+        parsed = []
+        for value in dates:
+            for fmt in ("%b %d, %Y", "%B %d, %Y"):
+                try:
+                    parsed.append(dt.datetime.strptime(value, fmt).replace(tzinfo=dt.timezone.utc))
+                    break
+                except ValueError:
+                    continue
+        if not parsed:
+            continue
+        valid += 1
+        latest = max(parsed)
+        if not TODAY.date() - dt.timedelta(days=LOOKBACK_DAYS) <= latest.date() <= TODAY.date():
+            continue
+        if card["url"] in seen:
+            continue
+        seen.add(card["url"])
+        title = card["parts"][0]
+        recent.append({"title": title[:180], "url": card["url"][:600],
+                       "publishedAt": latest.date().isoformat(),
+                       "summary": message[len(title):].strip()[:260],
+                       "dateBasis": "latest-disclosure-or-update"})
+    if not valid:
+        raise ValueError("No dated incident cards recognised; index format or access may have changed")
+    return recent
+
+
 def source_fetch(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, text/xml, */*"})
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, text/xml, text/html, */*"})
     with urllib.request.urlopen(request, timeout=18) as response:
         data = response.read(4_000_001)
     if len(data) > 4_000_000:
@@ -130,13 +195,16 @@ def classify(item: dict) -> str | None:
 def generate() -> dict:
     sources, signals = [], []
     seen = set()
-    for name, feed_url in FEEDS:
+    sources_to_check = FEEDS + [("OpenAI misalignment report register", INCIDENT_INDEX)]
+    for name, feed_url in sources_to_check:
         try:
-            items = feed_items(source_fetch(feed_url))
-            if not items:
+            is_index = feed_url == INCIDENT_INDEX
+            blob = source_fetch(feed_url)
+            items = incident_index_items(blob) if is_index else feed_items(blob)
+            if not items and not is_index:
                 raise ValueError("No valid recent entries (may be a quiet or outdated source)")
             for item in items:
-                label = classify(item)
+                label = "serious-keyword" if is_index else classify(item)
                 if not label or item["url"] in seen:
                     continue
                 seen.add(item["url"])
@@ -148,7 +216,9 @@ def generate() -> dict:
     healthy = sum(x["state"] == "ok" for x in sources)
     # Different publications may describe the same underlying incident.
     # No severity above Amber can be inferred from unreviewed headlines/abstracts.
-    if healthy < 2:
+    # Never show green when the direct incident register is inaccessible.
+    index_ok = any(s["feed"] == INCIDENT_INDEX and s["state"] == "ok" for s in sources)
+    if healthy < 2 or (not index_ok and not signals):
         level, state = None, "insufficient-sources"
     elif signals:
         level, state = "amber", "provisional"
@@ -159,23 +229,23 @@ def generate() -> dict:
         "schemaVersion": 1,
         "checkedAt": TODAY.isoformat(timespec="seconds").replace("+00:00", "Z"),
         "lookbackDays": LOOKBACK_DAYS,
-        "checkStatus": "ok" if healthy == len(FEEDS) else ("partial" if healthy >= 2 else "failed"),
+        "checkStatus": "ok" if healthy == len(sources_to_check) else ("partial" if healthy >= 2 and level is not None else "failed"),
         "sourcesAvailable": healthy,
-        "sourcesExpected": len(FEEDS),
+        "sourcesExpected": len(sources_to_check),
         "riskAssessment": {
             "level": level, "state": state, "reviewStatus": "automated-provisional",
             "formalPublicRating": "unassigned",
             "assessedOn": TODAY.date().isoformat(),
-            "method": "conservative keyword screening of recent public publication feeds; not validation of claims or an incident count",
+            "method": "keyword screening of feeds plus dated incident-register disclosures; not validation of claims or an incident count",
             "status": (f"{len(signals)} relevant publication signal(s) in the last {LOOKBACK_DAYS} days "
-                       f"across {healthy}/{len(FEEDS)} available feeds. "
+                       f"across {healthy}/{len(sources_to_check)} available sources. "
                        "Reports may cover the same incident. This is a provisional publication-screening indicator, not a global danger measurement."),
             "warning": "Green never means safe. Amber means publications merit human checking. Orange and Red require independent documented human review and cannot be selected automatically."
         },
         "sources": sources,
         "signals": signals[:25],
         "limitations": [
-            "Publication feeds may be delayed, incomplete, duplicated, or unavailable.",
+            "Publication feeds and the incident index may be delayed, incomplete, duplicated, or unavailable.",
             "Keyword matches are imperfect, can be wrong, and are not independently verified incidents.",
             "Two publishers discussing the same event are not two independent incidents; publication totals do not count incidents.",
             "No model internals or real-time incident sensors are monitored.",
@@ -215,6 +285,7 @@ def preserve_serious_source_leads(data: dict) -> int:
             "title": str(signal.get("title", ""))[:180],
             "source": str(signal.get("source", ""))[:120],
             "publishedAt": signal.get("publishedAt"),
+            **({"dateBasis": signal["dateBasis"]} if signal.get("dateBasis") else {}),
             "firstSeenAt": data.get("checkedAt"),
             "status": "unverified-source-lead",
         })
@@ -230,7 +301,7 @@ def main() -> None:
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     added_leads = preserve_serious_source_leads(data)
     print(f"Source inbox: {added_leads} new unverified leads preserved")
-    print(f"AI Sentinel: {data['checkStatus']}, {data['sourcesAvailable']} of {len(FEEDS)} feeds, "
+    print(f"AI Sentinel: {data['checkStatus']}, {data['sourcesAvailable']} of {data['sourcesExpected']} sources, "
           f"{len(data['signals'])} screened publications, provisional source-watch={data['riskAssessment']['level']}")
     # A failed check still writes an explicit unknown status. It must never create a green all-clear.
     if data["checkStatus"] == "failed":

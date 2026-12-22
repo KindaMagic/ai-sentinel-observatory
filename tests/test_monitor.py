@@ -23,6 +23,14 @@ def rss(title, link="https://openai.com/index/model-oversight/", days_ago=0):
             '</pubDate><description>AI model safety evaluation report</description></item></channel></rss>').encode()
 
 
+
+def incident_html(title="Unexpected goal drift during use of an internal model outside its approved safety case", days_ago=0):
+    date = (monitor.TODAY - dt.timedelta(days=days_ago)).strftime("%b %d, %Y")
+    return (f'<html><a href="/safety-alignment/misalignment-reports/example/">'
+            f'<h3>{title}</h3><p>An experimental agent team pursued self-selected goals.</p>'
+            f'<span>First posted: {date}</span><span>Last updated: {date}</span>'
+            f'</a></html>').encode()
+
 class SentinelTests(unittest.TestCase):
     def test_parser_accepts_recent_official_item(self):
         items = monitor.feed_items(rss("AI model safety incident"))
@@ -72,6 +80,25 @@ class SentinelTests(unittest.TestCase):
             self.assertEqual(len(saved["items"]), 1)
             self.assertEqual(saved["items"][0]["status"], "unverified-source-lead")
 
+    def test_direct_disclosure_is_detected_and_cannot_escalate_past_amber(self):
+        with patch.object(monitor, "source_fetch", side_effect=lambda url:
+                incident_html() if url == monitor.INCIDENT_INDEX else rss("New model release")):
+            report = monitor.generate()
+        self.assertEqual(report["riskAssessment"]["level"], "amber")
+        self.assertEqual(report["riskAssessment"]["formalPublicRating"], "unassigned")
+        self.assertTrue(any("goal drift" in item["title"] for item in report["signals"]))
+
+    def test_unavailable_or_unparseable_index_cannot_produce_green(self):
+        with patch.object(monitor, "source_fetch", side_effect=lambda url:
+                b"<html>Access denied</html>" if url == monitor.INCIDENT_INDEX else rss("New model release")):
+            report = monitor.generate()
+        self.assertIsNone(report["riskAssessment"]["level"])
+        self.assertEqual(report["checkStatus"], "failed")
+
+    def test_recency_uses_disclosure_date_not_incident_date(self):
+        self.assertEqual(len(monitor.incident_index_items(incident_html())), 1)
+        self.assertEqual(monitor.incident_index_items(incident_html(days_ago=30)), [])
+
     def test_total_feed_outage_disables_risk(self):
         with patch.object(monitor, "source_fetch", side_effect=RuntimeError("offline")):
             report = monitor.generate()
@@ -86,6 +113,8 @@ class SentinelTests(unittest.TestCase):
         ]
         try:
             def fetch(url):
+                if url == monitor.INCIDENT_INDEX:
+                    return incident_html(days_ago=60)
                 if "openai" in url:
                     return rss("New model release")
                 return rss("New benchmark results", link="https://deepmind.google/blog/benchmark")
@@ -104,6 +133,8 @@ class SentinelTests(unittest.TestCase):
         ]
         try:
             def fetch(url):
+                if url == monitor.INCIDENT_INDEX:
+                    return incident_html(days_ago=60)
                 if "openai" in url:
                     return rss("AI agent unsanctioned actions")
                 return rss("New AI model release", link="https://deepmind.google/blog/release")
@@ -120,6 +151,8 @@ class SentinelTests(unittest.TestCase):
         ]
         try:
             def fetch(url):
+                if url == monitor.INCIDENT_INDEX:
+                    return incident_html(days_ago=60)
                 if "openai" in url:
                     return rss("AI agent unsanctioned actions")
                 return rss("AI agent security breach", link="https://deepmind.google/blog/security")

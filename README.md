@@ -20,7 +20,7 @@ It is intended to make primary-source reports understandable, dated, open to cri
 ## What the project is
 
 - A dedicated, cumulative **Critical Incidents Register** for confirmed consequential real-world incidents, with stable identifiers, source evidence, dated corrections and JSON/CSV export. It is initially empty because the three contextual cases have not been validated against its strict inclusion rule.
-- Three source-linked historical cases in a separate **contextual evidence register**, alongside an automatically refreshed four-source public-news screening indicator.
+- Three source-linked historical cases in a separate **contextual evidence register**, alongside an automatically refreshed public-news and incident-register screening indicator.
 - A four-lamp **screening and review framework**: Green or Amber can arise automatically from public publication keyword screening; Orange and Red require documented independent human review and cannot be auto-issued. The lamps are not a global danger index.
 - The watch also preserves high-concern publication links in a public, append-only research inbox (`source-inbox.json`) so they are not lost after 14 days; these are **not verified incidents**.
 - The automated watch cannot label an event critical or add entries to the critical archive. Critical means demonstrated serious real-world consequences, not a keyword, model capability or prediction.
@@ -51,7 +51,7 @@ The public website includes a verified UK **Who to contact** directory. **999** 
 
 ## Hosting
 
-The site is hosted on GitHub Pages. A GitHub Actions workflow (`.github/workflows/ai-sentinel-monitor.yml`) runs **four source checks a day**, using `scripts/monitor.py` (Python standard library; no paid AI API). It writes `watch.json` and **directly deploys the refreshed static website through GitHub Pages**, avoiding the limitation that commits made with `GITHUB_TOKEN` do not trigger an ordinary branch-based Pages rebuild. The website reads `watch.json` on each visit. The underlying news feeds, not AI systems themselves, are being monitored.
+The site is hosted on GitHub Pages. A GitHub Actions workflow (`.github/workflows/ai-sentinel-monitor.yml`) runs **one daily source check**, using `scripts/monitor.py` (Python standard library; no paid AI API). It writes `watch.json` and **directly deploys the refreshed static website through GitHub Pages**, avoiding the limitation that commits made with `GITHUB_TOKEN` do not trigger an ordinary branch-based Pages rebuild. The website reads `watch.json` on each visit. The underlying news feeds and the OpenAI incident-report register, not AI systems themselves, are being monitored.
 
 The last check and available sources are shown on the site. If checks fail, severity is unknown; a stale result is labelled after 36 hours. Keyword screening can miss dangerous incidents or flag harmless articles. Only Green/Amber publication-screening colours are automatic; Orange/Red, emergency messages and reports to authorities are **never automatically issued**. The separate `incidents.json` register remains under editorial control.
 
