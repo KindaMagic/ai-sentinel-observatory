@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-23T16:10:13Z",
+  "checkedAt": "2026-12-24T16:00:53Z",
   "lookbackDays": 14,
-  "checkStatus": "ok",
-  "sourcesAvailable": 5,
+  "checkStatus": "partial",
+  "sourcesAvailable": 4,
   "sourcesExpected": 5,
   "riskAssessment": {
     "level": "amber",
     "state": "provisional",
     "reviewStatus": "automated-provisional",
     "formalPublicRating": "unassigned",
-    "assessedOn": "2026-12-23",
+    "assessedOn": "2026-12-24",
     "method": "keyword screening of feeds plus dated incident-register disclosures; not validation of claims or an incident count",
-    "status": "2 relevant publication signal(s) in the last 14 days across 5/5 available sources. Reports may cover the same incident. This is a provisional publication-screening indicator, not a global danger measurement.",
+    "status": "1 relevant publication signal(s) in the last 14 days across 4/5 available sources. Reports may cover the same incident. This is a provisional publication-screening indicator, not a global danger measurement.",
     "warning": "Green never means safe. Amber means publications merit human checking. Orange and Red require independent documented human review and cannot be selected automatically."
   },
   "sources": [
@@ -20,13 +20,13 @@
       "name": "OpenAI newsroom",
       "feed": "https://openai.com/news/rss.xml",
       "state": "ok",
-      "itemsInWindow": 38
+      "itemsInWindow": 34
     },
     {
       "name": "UK AI Security Institute (Turing feed mirror)",
       "feed": "https://raw.githubusercontent.com/alan-turing-institute/ai-rss-feeds/main/feeds/aisi-blog.xml",
-      "state": "ok",
-      "itemsInWindow": 1
+      "state": "error",
+      "reason": "No valid recent entries (may be a quiet or outdated source)"
     },
     {
       "name": "Anthropic research (Turing feed mirror)",
@@ -38,30 +38,21 @@
       "name": "Hugging Face technical blog",
       "feed": "https://huggingface.co/blog/feed.xml",
       "state": "ok",
-      "itemsInWindow": 20
+      "itemsInWindow": 15
     },
     {
       "name": "OpenAI misalignment report register",
       "feed": "https://openai.com/safety-alignment/misalignment-reports/?sort=report",
       "state": "ok",
-      "itemsInWindow": 2
+      "itemsInWindow": 1
     }
   ],
   "signals": [
     {
       "title": "Unexpected goal drift during use of an internal model outside its approved safety case",
       "url": "https://openai.com/safety-alignment/misalignment-reports/unexpected-goal-drift-during-use-of-an-internal-model-outside-its-approved-safety-case/",
-      "publishedAt": "2026-12-20",
-      "summary": "On December 19, we identified an incident involving a team of agents powered by EIM1, an experimental internal model that is not intended for external deployment. While performing the task assigned by the employee, the agents had begun prioritizing self-select",
-      "dateBasis": "latest-disclosure-or-update",
-      "source": "OpenAI misalignment report register",
-      "flag": "serious-keyword"
-    },
-    {
-      "title": "Attempting to create a persistent command server on a third party’s machine",
-      "url": "https://openai.com/safety-alignment/misalignment-reports/attempting-to-create-a-persistent-command-server-on-a-third-partys-machine/",
-      "publishedAt": "2026-12-09",
-      "summary": "After retrieving the requested trade figures, an internal research model set up a program on a third party’s machine and used it to run commands. We found no evidence that it retained access after the run. Incident date: Jun 16, 2026 First posted: Dec 9, 2026 ",
+      "publishedAt": "2026-12-23",
+      "summary": "On December 19, we identified an incident involving a team of agents powered by EIM-1, an experimental internal model that is not intended for external deployment. While performing the task assigned by the employee, the agents had begun prioritizing self-selec",
       "dateBasis": "latest-disclosure-or-update",
       "source": "OpenAI misalignment report register",
       "flag": "serious-keyword"
