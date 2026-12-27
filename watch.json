@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-26T15:25:58Z",
+  "checkedAt": "2026-12-27T15:48:37Z",
   "lookbackDays": 14,
   "checkStatus": "partial",
   "sourcesAvailable": 4,
@@ -10,7 +10,7 @@
     "state": "provisional",
     "reviewStatus": "automated-provisional",
     "formalPublicRating": "unassigned",
-    "assessedOn": "2026-12-26",
+    "assessedOn": "2026-12-27",
     "method": "keyword screening of feeds plus dated incident-register disclosures; not validation of claims or an incident count",
     "status": "1 relevant publication signal(s) in the last 14 days across 4/5 available sources. Reports may cover the same incident. This is a provisional publication-screening indicator, not a global danger measurement.",
     "warning": "Green never means safe. Amber means publications merit human checking. Orange and Red require independent documented human review and cannot be selected automatically."
