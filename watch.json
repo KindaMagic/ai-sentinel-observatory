@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-27T15:48:37Z",
+  "checkedAt": "2026-12-28T19:38:05Z",
   "lookbackDays": 14,
   "checkStatus": "partial",
   "sourcesAvailable": 4,
@@ -10,7 +10,7 @@
     "state": "provisional",
     "reviewStatus": "automated-provisional",
     "formalPublicRating": "unassigned",
-    "assessedOn": "2026-12-27",
+    "assessedOn": "2026-12-28",
     "method": "keyword screening of feeds plus dated incident-register disclosures; not validation of claims or an incident count",
     "status": "1 relevant publication signal(s) in the last 14 days across 4/5 available sources. Reports may cover the same incident. This is a provisional publication-screening indicator, not a global danger measurement.",
     "warning": "Green never means safe. Amber means publications merit human checking. Orange and Red require independent documented human review and cannot be selected automatically."
@@ -20,7 +20,7 @@
       "name": "OpenAI newsroom",
       "feed": "https://openai.com/news/rss.xml",
       "state": "ok",
-      "itemsInWindow": 32
+      "itemsInWindow": 26
     },
     {
       "name": "UK AI Security Institute (Turing feed mirror)",

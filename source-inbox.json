@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "purpose": "Append-only leads from automated public source screening. These are NOT verified incidents and never enter the Critical Incidents Register without source-grounded assessment.",
-  "capturedThrough": "2026-12-27T15:48:37Z",
+  "capturedThrough": "2026-12-28T19:38:05Z",
   "items": [
     {
       "url": "https://www.aisi.gov.uk/blog/investigating-alignment-failures-in-aisis-incident",
